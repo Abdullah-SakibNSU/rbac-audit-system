@@ -4,75 +4,156 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Manage users — RBAC Project</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #0f172a;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+        .container { width: min(64rem, calc(100% - 2rem)); margin-inline: auto; }
+        .site-header { background: #0f172a; color: #fff; padding: 1.25rem 0; }
+        .header-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+        }
+        h1, h2 { margin: 0 0 .5rem; line-height: 1.2; }
+        .site-header p { margin: 0; color: #cbd5e1; }
+        .back-link { color: #fff; text-underline-offset: .2em; }
+        main { display: grid; gap: 1rem; padding-block: 1.5rem; }
+        .card {
+            min-width: 0;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: .75rem;
+            padding: 1.25rem;
+        }
+        .notice { margin: 0; padding: .75rem 1rem; border-radius: .4rem; }
+        .status { background: #eff6ff; color: #1e3a8a; }
+        .error { background: #fef2f2; color: #991b1b; }
+        form { max-width: 28rem; }
+        .field { margin: 0 0 1rem; }
+        label { display: block; margin-bottom: .25rem; font-weight: 600; }
+        input:not([type="hidden"]), select {
+            display: block;
+            width: 100%;
+            padding: .55rem .7rem;
+            border: 1px solid #64748b;
+            border-radius: .4rem;
+            background: #fff;
+            color: inherit;
+            font: inherit;
+        }
+        small { display: block; margin-top: .25rem; color: #475569; }
+        button {
+            border: 0;
+            border-radius: .4rem;
+            padding: .65rem 1rem;
+            background: #1d4ed8;
+            color: #fff;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { filter: brightness(.9); }
+        :focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: .65rem .75rem; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f1f5f9; }
+        td { overflow-wrap: anywhere; }
+        tbody tr:last-child td { border-bottom: 0; }
+    </style>
 </head>
 <body>
-    <h1>Manage users</h1>
-    <p><a href="{{ url_for('home') }}">Back to home</a></p>
+    <header class="site-header">
+        <div class="container header-row">
+            <div>
+                <h1>Manage users</h1>
+                <p>RBAC Project</p>
+            </div>
+            <a class="back-link" href="{{ url_for('home') }}">Back to home</a>
+        </div>
+    </header>
 
-    {% for message in get_flashed_messages() %}
-        <p role="status">{{ message }}</p>
-    {% endfor %}
+    <main class="container">
+        {% for message in get_flashed_messages() %}
+            <p class="notice status" role="status">{{ message }}</p>
+        {% endfor %}
 
-    {% if error %}
-        <p role="alert">{{ error }}</p>
-    {% endif %}
+        {% if error %}
+            <p class="notice error" role="alert">{{ error }}</p>
+        {% endif %}
 
-    {% if may_create %}
-        <h2>Create a user</h2>
+        {% if may_create %}
+            <section class="card">
+                <h2>Create a user</h2>
 
-        <form method="post" action="{{ url_for('manage_users') }}">
-            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                <form method="post" action="{{ url_for('manage_users') }}">
+                    <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
 
-            <p>
-                <label for="username">Username</label><br>
-                <input id="username" name="username"
-                       pattern="[A-Za-z0-9_]{3,32}"
-                       minlength="3" maxlength="32" required>
-                <br><small>Use 3–32 letters, digits, or underscores.</small>
-            </p>
+                    <p class="field">
+                        <label for="username">Username</label>
+                        <input id="username" name="username"
+                               pattern="[A-Za-z0-9_]{3,32}"
+                               minlength="3" maxlength="32"
+                               aria-describedby="username-help" required>
+                        <small id="username-help">Use 3–32 letters, digits, or underscores.</small>
+                    </p>
 
-            <p>
-                <label for="password">Password</label><br>
-                <input id="password" name="password" type="password"
-                       autocomplete="new-password"
-                       minlength="12" maxlength="128" required>
-                <br><small>Use 12–128 characters.</small>
-            </p>
+                    <p class="field">
+                        <label for="password">Password</label>
+                        <input id="password" name="password" type="password"
+                               autocomplete="new-password"
+                               minlength="12" maxlength="128"
+                               aria-describedby="password-help" required>
+                        <small id="password-help">Use 12–128 characters.</small>
+                    </p>
 
-            <p>
-                <label for="role_name">Role</label><br>
-                <select id="role_name" name="role_name" required>
-                    <option value="">Choose a role</option>
-                    {% for role in creatable_roles %}
-                        <option value="{{ role }}">{{ role }}</option>
-                    {% endfor %}
-                </select>
-            </p>
+                    <p class="field">
+                        <label for="role_name">Role</label>
+                        <select id="role_name" name="role_name" required>
+                            <option value="">Choose a role</option>
+                            {% for role in creatable_roles %}
+                                <option value="{{ role }}">{{ role }}</option>
+                            {% endfor %}
+                        </select>
+                    </p>
 
-            <button type="submit">Create user</button>
-        </form>
-    {% endif %}
+                    <button type="submit">Create user</button>
+                </form>
+            </section>
+        {% endif %}
 
-    <h2>Existing users</h2>
-    <table>
-        <thead>
-            <tr>
-                <th scope="col">ID</th>
-                <th scope="col">Username</th>
-                <th scope="col">Role</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for user_id, username, role_name in users %}
-                <tr>
-                    <td>{{ user_id }}</td>
-                    <td>{{ username }}</td>
-                    <td>{{ role_name }}</td>
-                </tr>
-            {% else %}
-                <tr><td colspan="3">No users found.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+        <section class="card">
+            <h2 id="existing-users">Existing users</h2>
+            <div class="table-wrap">
+                <table aria-labelledby="existing-users">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Username</th>
+                            <th scope="col">Role</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user_id, username, role_name in users %}
+                            <tr>
+                                <td>{{ user_id }}</td>
+                                <td>{{ username }}</td>
+                                <td>{{ role_name }}</td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="3">No users found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 </body>
 </html>
