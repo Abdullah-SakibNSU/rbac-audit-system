@@ -10,16 +10,16 @@ from db import DB_PATH
 def authenticate(username, password):
     with closing(sqlite3.connect(DB_PATH)) as db:
         user = db.execute(
-            "SELECT id, password_hash FROM users WHERE username = ?",
+            "SELECT username, password_hash FROM users WHERE username = ?",
             (username,),
         ).fetchone()
 
     if user is None:
         return None
 
-    user_id, stored_hash = user
+    stored_username, stored_hash = user
     if check_password_hash(stored_hash, password):
-        return user_id
+        return stored_username
 
     return None
 

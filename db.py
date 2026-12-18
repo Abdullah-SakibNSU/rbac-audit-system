@@ -1,8 +1,7 @@
 import sqlite3
 from contextlib import closing
-from pathlib import Path
-
 from getpass import getpass
+from pathlib import Path
 
 from werkzeug.security import generate_password_hash
 
@@ -19,6 +18,7 @@ STARTING_PERMISSIONS = {
 def initialize_database():
     with closing(sqlite3.connect(DB_PATH)) as db, db:
         db.execute("PRAGMA foreign_keys = ON")
+        db.execute("BEGIN IMMEDIATE")
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS roles (
@@ -38,12 +38,20 @@ def initialize_database():
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY,
-                username TEXT NOT NULL UNIQUE,
+                username TEXT NOT NULL PRIMARY KEY,
                 password_hash TEXT NOT NULL,
                 role_name TEXT NOT NULL REFERENCES roles(name)
             )
         """)
+
+        primary_key = [
+            row[1] for row in db.execute("PRAGMA table_info(users)") if row[5]
+        ]
+        if primary_key != ["username"]:
+            raise RuntimeError(
+                "The users table still uses the old schema. "
+                "Run the planned migration before initializing this database."
+            )
 
         db.execute("""
             CREATE TABLE IF NOT EXISTS resources (
@@ -62,11 +70,22 @@ def initialize_database():
             )
         """)
 
+        for role, permissions in STARTING_PERMISSIONS.items():
+            result = db.execute(
+                "INSERT INTO roles (name) VALUES (?) ON CONFLICT(name) DO NOTHING",
+                (role,),
+            )
+            if result.rowcount == 1:
+                db.executemany(
+                    "INSERT INTO role_permissions (role_name, permission) VALUES (?, ?)",
+                    [(role, permission) for permission in permissions],
+                )
+
         demo_acl = {
             "handbook.txt": {
                 "Admin": ("read", "write", "delete"),
                 "Manager": ("read", "write"),
-                # The file permits Employee write, but the role does not yet.
+                # The ACL permits Employee write, but the role does not.
                 "Employee": ("read", "write"),
             },
             "manager-notes.txt": {
@@ -93,23 +112,11 @@ def initialize_database():
                     ],
                 )
 
-
-
-        for role, permissions in STARTING_PERMISSIONS.items():
-            result = db.execute(
-                "INSERT INTO roles (name) VALUES (?) ON CONFLICT(name) DO NOTHING",
-                (role,),
-            )
-            # Give a role its starting permissions only when it's first created.
-            if result.rowcount == 1:
-                db.executemany(
-                    "INSERT INTO role_permissions (role_name, permission) VALUES (?, ?)",
-                    [(role, permission) for permission in permissions],
-                )
-
-        for role, permission in db.execute(
-            "SELECT role_name, permission FROM role_permissions ORDER BY role_name, permission"
-        ):
+        for role, permission in db.execute("""
+            SELECT role_name, permission
+            FROM role_permissions
+            ORDER BY role_name, permission
+        """):
             print(f"{role}: {permission}")
 
 
@@ -125,71 +132,8 @@ def create_demo_users():
 
         for username, role in demo_users:
             existing_user = db.execute(
-                "SELECT id FROM users WHERE username = ?", (username,)
-            ).fetchone()
-
-            if existing_user is not None:
-                print(f"{username} already exists; skipping.")
-                continue
-
-            while True:
-                password = getpass(f"Choose a demo password for {username}: ")
-                if len(password) >= 12:
-                    break
-                print("Use at least 12 characters.")
-
-            db.execute(
-                "INSERT INTO users (username, password_hash, role_name) VALUES (?, ?, ?)",
-                (username, generate_password_hash(password), role),
-            )
-            print(f"Created {username} -> {role}")
-
-
-def create_demo_users():
-    demo_users = [
-        ("admin", "Admin"),
-        ("manager", "Manager"),
-        ("employee", "Employee"),
-    ]
-
-    with closing(sqlite3.connect(DB_PATH)) as db, db:
-        db.execute("PRAGMA foreign_keys = ON")
-
-        for username, role in demo_users:
-            existing_user = db.execute(
-                "SELECT id FROM users WHERE username = ?", (username,)
-            ).fetchone()
-
-            if existing_user is not None:
-                print(f"{username} already exists; skipping.")
-                continue
-
-            while True:
-                password = getpass(f"Choose a demo password for {username}: ")
-                if len(password) >= 12:
-                    break
-                print("Use at least 12 characters.")
-
-            db.execute(
-                "INSERT INTO users (username, password_hash, role_name) VALUES (?, ?, ?)",
-                (username, generate_password_hash(password), role),
-            )
-            print(f"Created {username} -> {role}")
-
-
-def create_demo_users():
-    demo_users = [
-        ("admin", "Admin"),
-        ("manager", "Manager"),
-        ("employee", "Employee"),
-    ]
-
-    with closing(sqlite3.connect(DB_PATH)) as db, db:
-        db.execute("PRAGMA foreign_keys = ON")
-
-        for username, role in demo_users:
-            existing_user = db.execute(
-                "SELECT id FROM users WHERE username = ?", (username,)
+                "SELECT 1 FROM users WHERE username = ?",
+                (username,),
             ).fetchone()
 
             if existing_user is not None:
