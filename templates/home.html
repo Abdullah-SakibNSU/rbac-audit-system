@@ -4,81 +4,164 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RBAC Project</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #0f172a;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+        .container { width: min(64rem, calc(100% - 2rem)); margin-inline: auto; }
+        .site-header { background: #0f172a; color: #fff; padding: 1.25rem 0; }
+        .header-row, .actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: .75rem;
+        }
+        .header-row { justify-content: space-between; }
+        main { padding-block: 1.5rem; }
+        h1, h2 { margin: 0 0 .5rem; line-height: 1.2; }
+        p { margin: 0 0 1rem; }
+        .site-header p { color: #cbd5e1; margin: 0; }
+        .actions { margin-bottom: 1rem; }
+        .grid { display: grid; gap: 1rem; }
+        @media (min-width: 48rem) {
+            .grid { grid-template-columns: 2fr 1fr; }
+        }
+        .stack { display: grid; gap: 1rem; align-content: start; }
+        .card {
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: .75rem;
+            padding: 1.25rem;
+        }
+        .sign-in { max-width: 28rem; margin-inline: auto; }
+        .muted { color: #475569; }
+        ul { margin-bottom: 0; padding-left: 1.25rem; }
+        li + li { margin-top: .4rem; }
+        a { color: #1d4ed8; text-underline-offset: .2em; }
+        label { display: block; margin-bottom: .35rem; font-weight: 600; }
+        input:not([type="hidden"]), textarea {
+            width: 100%;
+            padding: .65rem;
+            border: 1px solid #64748b;
+            border-radius: .4rem;
+            font: inherit;
+        }
+        textarea { resize: vertical; }
+        .field { margin-bottom: 1rem; }
+        button {
+            border: 0;
+            border-radius: .4rem;
+            padding: .65rem 1rem;
+            background: #1d4ed8;
+            color: #fff;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { filter: brightness(.9); }
+        .secondary { background: #334155; }
+        .danger { background: #b91c1c; }
+        .alert { background: #fef2f2; color: #991b1b; padding: .75rem; border-radius: .4rem; }
+        :focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+    </style>
 </head>
 <body>
-    <h1>RBAC Project</h1>
+    <header class="site-header">
+        <div class="container header-row">
+            <div>
+                <h1>Role-based Access Control</h1>
+                <p>Protected files and tamper-evident audit logging</p>
+            </div>
 
-    {% if session.get("user_id") is not none %}
-        <p>Signed in as user #{{ session["user_id"] }}.</p>
+            {% if session.get("user_id") is not none %}
+                <form class="actions" method="post" action="{{ url_for('logout') }}">
+                    <p>Signed in as user #{{ session["user_id"] }}</p>
+                    <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                    <button class="secondary" type="submit">Sign out</button>
+                </form>
+            {% endif %}
+        </div>
+    </header>
 
-        <form method="post" action="{{ url_for('logout') }}">
-            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-            <button type="submit">Sign out</button>
-        </form>
+    <main class="container">
+        {% if session.get("user_id") is not none %}
+            {% if show_audit_link or show_manage_users_link %}
+                <nav class="actions" aria-label="Administration">
+                    {% if show_audit_link %}
+                        <a href="{{ url_for('audit_page') }}">Audit log</a>
+                    {% endif %}
+                    {% if show_manage_users_link %}
+                        <a href="{{ url_for('manage_users') }}">Manage users</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
 
-        {% if show_audit_link %}
-            <p><a href="{{ url_for('audit_page') }}">Audit log</a></p>
+            <div class="grid">
+                <div class="stack">
+                    <section class="card">
+                        <h2>Protected files</h2>
+                        <p class="muted">Access is checked when you open a file.</p>
+                        <ul>
+                            <li><a href="{{ url_for('read_file', resource_name='handbook.txt') }}">handbook.txt</a></li>
+                            <li><a href="{{ url_for('read_file', resource_name='manager-notes.txt') }}">manager-notes.txt</a></li>
+                        </ul>
+                    </section>
+
+                    <section class="card">
+                        <h2>Edit manager notes</h2>
+                        <p class="muted" id="notes-hint">Saving replaces the entire file. Use demo text when testing.</p>
+                        <form method="post" action="{{ url_for('save_manager_notes') }}">
+                            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                            <div class="field">
+                                <label for="content">Replacement text for manager-notes.txt</label>
+                                <textarea id="content" name="content" rows="6"
+                                          aria-describedby="notes-hint"
+                                          maxlength="{{ max_notes_length }}" required></textarea>
+                            </div>
+                            <button type="submit">Save manager notes</button>
+                        </form>
+                    </section>
+                </div>
+
+                <div class="stack">
+                    <section class="card">
+                        <h2>Delete demo file</h2>
+                        <p class="muted">This permanently deletes only <code>delete-demo.txt</code>.</p>
+                        <form method="post" action="{{ url_for('delete_demo_file') }}">
+                            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                            <button class="danger" type="submit">Delete demo file</button>
+                        </form>
+                    </section>
+                </div>
+            </div>
+        {% else %}
+            <section class="card sign-in">
+                <h2>Sign in</h2>
+                <p class="muted">Use your project account to access the dashboard.</p>
+
+                {% if error %}
+                    <p class="alert" role="alert">{{ error }}</p>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('login') }}">
+                    <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input id="username" name="username" autocomplete="username" required>
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input id="password" name="password" type="password"
+                               autocomplete="current-password" required>
+                    </div>
+                    <button type="submit">Sign in</button>
+                </form>
+            </section>
         {% endif %}
-
-        {% if show_manage_users_link %}
-            <p><a href="{{ url_for('manage_users') }}">Manage users</a></p>
-        {% endif %}
-
-        <h2>Protected files</h2>
-        <ul>
-            <li>
-                <a href="{{ url_for('read_file', resource_name='handbook.txt') }}">
-                    handbook.txt
-                </a>
-            </li>
-            <li>
-                <a href="{{ url_for('read_file', resource_name='manager-notes.txt') }}">
-                    manager-notes.txt
-                </a>
-            </li>
-        </ul>
-
-        <h2>Edit manager notes</h2>
-        <p>Saving replaces the entire file. Use demo text when testing.</p>
-
-        <form method="post" action="{{ url_for('save_manager_notes') }}">
-            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-            <label for="content">Replacement text for manager-notes.txt</label><br>
-            <textarea id="content" name="content" rows="6" cols="50"
-                      maxlength="{{ max_notes_length }}" required></textarea><br>
-            <button type="submit">Save manager notes</button>
-        </form>
-
-        <h2>Delete demo file</h2>
-        <p>This permanently deletes only delete-demo.txt.</p>
-
-        <form method="post" action="{{ url_for('delete_demo_file') }}">
-            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-            <button type="submit">Delete demo file</button>
-        </form>
-    {% else %}
-        <h2>Sign in</h2>
-
-        {% if error %}
-            <p role="alert">{{ error }}</p>
-        {% endif %}
-
-        <form method="post" action="{{ url_for('login') }}">
-            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-
-            <p>
-                <label for="username">Username</label><br>
-                <input id="username" name="username" autocomplete="username" required>
-            </p>
-
-            <p>
-                <label for="password">Password</label><br>
-                <input id="password" name="password" type="password"
-                       autocomplete="current-password" required>
-            </p>
-
-            <button type="submit">Sign in</button>
-        </form>
-    {% endif %}
+    </main>
 </body>
 </html>

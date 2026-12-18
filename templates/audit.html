@@ -4,20 +4,92 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Audit log — RBAC Project</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #0f172a;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+        .container { width: min(64rem, calc(100% - 2rem)); margin-inline: auto; }
+        .site-header { background: #0f172a; color: #fff; padding: 1.25rem 0; }
+        .header-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+        }
+        h1, h2 { margin: 0 0 .5rem; line-height: 1.2; }
+        p { margin: 0 0 1rem; }
+        .site-header p { margin: 0; color: #cbd5e1; }
+        .back-link { color: #fff; text-underline-offset: .2em; }
+        main { display: grid; gap: 1rem; padding-block: 1.5rem; }
+        .card {
+            min-width: 0;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: .75rem;
+            padding: 1.25rem;
+        }
+        .muted { color: #475569; }
+        button {
+            border: 0;
+            border-radius: .4rem;
+            padding: .65rem 1rem;
+            background: #1d4ed8;
+            color: #fff;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { filter: brightness(.9); }
+        :focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+        .result { padding: .75rem; border-radius: .4rem; }
+        .passed { background: #dcfce7; color: #166534; }
+        .failed { background: #fef2f2; color: #991b1b; }
+        pre {
+            margin: .75rem 0 0;
+            padding: 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: .4rem;
+            background: #f8fafc;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+    </style>
 </head>
 <body>
-    <h1>Audit log</h1>
-    <p><a href="{{ url_for('home') }}">Back to home</a></p>
-    <p>Verify the hash chain and display the audit history.</p>
+    <header class="site-header">
+        <div class="container header-row">
+            <div>
+                <h1>Audit log</h1>
+                <p>RBAC Project</p>
+            </div>
+            <a class="back-link" href="{{ url_for('home') }}">Back to home</a>
+        </div>
+    </header>
 
-    <form method="post" action="{{ url_for('audit_page') }}">
-        <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-        <button type="submit">Verify integrity</button>
-    </form>
+    <main class="container">
+        <section class="card">
+            <h2>Verify audit integrity</h2>
+            <p class="muted">Verify the hash chain and display the audit history.</p>
 
-    {% if verified is not none %}
-        <h2>{{ "Integrity check passed" if verified else "Integrity check failed" }}</h2>
-        <pre>{{ lines | join('\n') }}</pre>
-    {% endif %}
+            <form method="post" action="{{ url_for('audit_page') }}">
+                <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                <button type="submit">Verify integrity</button>
+            </form>
+        </section>
+
+        {% if verified is not none %}
+            <section class="card">
+                <h2 class="result {{ 'passed' if verified else 'failed' }}">
+                    {{ "Integrity check passed" if verified else "Integrity check failed" }}
+                </h2>
+                <pre>{{ lines | join('\n') }}</pre>
+            </section>
+        {% endif %}
+    </main>
 </body>
 </html>
