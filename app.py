@@ -25,6 +25,7 @@ from auth import authenticate
 from db import DB_PATH
 from permissions import can_access_resource
 
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ["RBAC_SECRET_KEY"]
 
@@ -72,20 +73,39 @@ def can_manage_users(user_id, permission):
     )
 
 
+@app.context_processor
+def rolepilot_navigation():
+    """Supply the signed-in username and sidebar links to the shared layout."""
+    user_id = session.get("user_id")
+    navigation = {
+        "current_username": None,
+        "show_audit_link": False,
+        "show_manage_users_link": False,
+    }
+
+    if user_id is None:
+        return navigation
+
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        row = db.execute(
+            "SELECT username FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+
+    if row is not None:
+        navigation["current_username"] = row[0]
+        navigation["show_audit_link"] = can_access_resource(
+            user_id, "audit-log", "read"
+        )
+        navigation["show_manage_users_link"] = can_manage_users(user_id, "read")
+
+    return navigation
+
+
 @app.get("/")
 def home():
     ensure_form_token()
-    user_id = session.get("user_id")
-
-    return render_template(
-        "home.html",
-        max_notes_length=MAX_NOTES_LENGTH,
-        show_audit_link=(
-            user_id is not None
-            and can_access_resource(user_id, "audit-log", "read")
-        ),
-        show_manage_users_link=can_manage_users(user_id, "read"),
-    )
+    return render_template("home.html", max_notes_length=MAX_NOTES_LENGTH)
 
 
 @app.post("/login")
@@ -98,7 +118,9 @@ def login():
 
     if user_id is None:
         return render_template(
-            "home.html", error="Invalid username or password."
+            "home.html",
+            error="Invalid username or password.",
+            max_notes_length=MAX_NOTES_LENGTH,
         ), 401
 
     session.clear()
@@ -260,7 +282,7 @@ def audit_page():
 def render_users_page(may_create, *, error=None, status=200):
     with closing(sqlite3.connect(DB_PATH)) as db:
         users = db.execute(
-            "SELECT id, username, role_name FROM users ORDER BY id"
+            "SELECT username, role_name FROM users ORDER BY username"
         ).fetchall()
 
     response = app.make_response((

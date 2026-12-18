@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from db import DB_PATH
 
+
 FIRST_HASH = "0" * 64
 
 
@@ -54,13 +55,16 @@ def log_event(user_id, resource, outcome, action):
             timestamp, user_id, resource, outcome, previous_hash, action
         )
 
-        db.execute("""
+        db.execute(
+            """
             INSERT INTO audit_events (
                 timestamp, user_id, resource, outcome,
                 previous_hash, entry_hash, action
             )
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (timestamp, user_id, resource, outcome, previous_hash, digest, action))
+            """,
+            (timestamp, user_id, resource, outcome, previous_hash, digest, action),
+        )
 
 
 def log_read(user_id, resource, outcome):
@@ -71,8 +75,11 @@ def log_write(user_id, resource, outcome):
     log_event(user_id, resource, outcome, "write")
 
 
-def verify_log(emit=print):
+def log_delete(user_id, resource, outcome):
+    log_event(user_id, resource, outcome, "delete")
 
+
+def verify_log(emit=print):
     with closing(sqlite3.connect(DB_PATH)) as db:
         table_exists = db.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_events'"
@@ -82,7 +89,7 @@ def verify_log(emit=print):
             emit("No audit log yet. Try opening a protected file first.")
             return False
 
-        # Before the first new event upgrades the table, all entries are reads.
+        # Older audit tables contain only read events.
         columns = {row[1] for row in db.execute("PRAGMA table_info(audit_events)")}
         action_column = "action" if "action" in columns else "'read'"
 
@@ -93,23 +100,27 @@ def verify_log(emit=print):
             ORDER BY id
         """).fetchall()
 
-    if not rows:
-        emit("No audit entries to verify.")
-        return False
-
-    expected_previous = FIRST_HASH
-
-    for event_id, timestamp, user_id, resource, outcome, previous, stored, action in rows:
-        expected = entry_hash(
-            timestamp, user_id, resource, outcome, expected_previous, action
-        )
-        if previous != expected_previous or stored != expected:
-            emit(f"Integrity check failed at audit entry #{event_id}.")
+        if not rows:
+            emit("No audit entries to verify.")
             return False
-        expected_previous = stored
+
+        expected_previous = FIRST_HASH
+
+        for event_id, timestamp, user_id, resource, outcome, previous, stored, action in rows:
+            expected = entry_hash(
+                timestamp, user_id, resource, outcome, expected_previous, action
+            )
+            if previous != expected_previous or stored != expected:
+                emit(f"Integrity check failed at audit entry #{event_id}.")
+                return False
+            expected_previous = stored
+
+        # Look up usernames only for display, after verifying the stored records.
+        usernames = dict(db.execute("SELECT id, username FROM users"))
 
     for event_id, timestamp, user_id, resource, outcome, _, _, action in rows:
-        emit(f"#{event_id} {timestamp} user_id={user_id} {action} {resource!r}: {outcome}")
+        actor = "Guest" if user_id is None else usernames.get(user_id, "Unknown user")
+        emit(f"#{event_id} {timestamp} user={actor} {action} {resource!r}: {outcome}")
 
     emit(f"Verified {len(rows)} audit entries.")
     return True
@@ -117,6 +128,3 @@ def verify_log(emit=print):
 
 if __name__ == "__main__":
     raise SystemExit(0 if verify_log() else 1)
-
-def log_delete(user_id, resource, outcome):
-    log_event(user_id, resource, outcome, "delete")

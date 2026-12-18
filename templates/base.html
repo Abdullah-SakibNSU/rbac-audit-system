@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Dashboard{% endblock %} · RolePilot</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600&display=swap"
+          rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #0f172a;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+        .shell { min-height: 100vh; }
+        .shell.signed-in {
+            display: grid;
+            grid-template-columns: 15rem minmax(0, 1fr);
+        }
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            padding: 1.25rem 1rem;
+            background: #0f172a;
+            color: #fff;
+        }
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            align-self: flex-start;
+            gap: .65rem;
+            color: inherit;
+            font: 600 1.25rem/1.2 "Sora", system-ui, sans-serif;
+            text-decoration: none;
+        }
+        .brand-icon {
+            flex: none;
+            width: 2rem;
+            height: 2rem;
+            padding: .3rem;
+            border-radius: .55rem;
+            background: #2563eb;
+            color: #fff;
+        }
+        .sidebar nav { display: grid; gap: .35rem; }
+        .sidebar nav a {
+            padding: .65rem .85rem;
+            border-left: 3px solid transparent;
+            border-radius: .4rem;
+            color: #e2e8f0;
+            text-decoration: none;
+        }
+        .sidebar nav a:hover,
+        .sidebar nav a[aria-current="page"] { background: #1e293b; }
+        .sidebar nav a[aria-current="page"] {
+            border-left-color: #60a5fa;
+            color: #fff;
+            font-weight: 600;
+        }
+        .account {
+            margin-top: auto;
+            padding-top: 1rem;
+            border-top: 1px solid #334155;
+            color: #e2e8f0;
+            overflow-wrap: anywhere;
+        }
+        .workspace { min-width: 0; }
+        .topbar {
+            padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .topbar p { margin: 0; color: #475569; }
+        main { display: grid; gap: 1rem; padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }
+        h1, h2 { margin: 0 0 .5rem; line-height: 1.2; }
+        p { margin: 0 0 1rem; }
+        a { color: #1d4ed8; text-underline-offset: .2em; }
+        .grid, .stack { display: grid; gap: 1rem; align-content: start; }
+        .card {
+            min-width: 0;
+            padding: 1.25rem;
+            border: 1px solid #e2e8f0;
+            border-radius: .75rem;
+            background: #fff;
+        }
+        .sign-in { width: min(100%, 28rem); margin-inline: auto; }
+        .user-form { max-width: 28rem; }
+        .muted, small { color: #475569; }
+        .field { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: .35rem; font-weight: 600; }
+        input:not([type="hidden"]), select, textarea {
+            display: block;
+            width: 100%;
+            padding: .65rem;
+            border: 1px solid #64748b;
+            border-radius: .4rem;
+            background: #fff;
+            color: inherit;
+            font: inherit;
+        }
+        textarea { resize: vertical; }
+        button {
+            padding: .65rem 1rem;
+            border: 0;
+            border-radius: .4rem;
+            background: #1d4ed8;
+            color: #fff;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { filter: brightness(.9); }
+        .secondary { background: #334155; }
+        .danger { background: #b91c1c; }
+        .notice, .result { padding: .75rem; border-radius: .4rem; }
+        .notice { margin: 0 0 .75rem; }
+        .status { background: #eff6ff; color: #1e3a8a; }
+        .error, .failed { background: #fef2f2; color: #991b1b; }
+        .passed { background: #dcfce7; color: #166534; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: .65rem .75rem; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f1f5f9; }
+        pre {
+            padding: 1rem;
+            background: #f8fafc;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        :focus-visible { outline: 3px solid #3b82f6; outline-offset: 3px; }
+        @media (min-width: 64rem) {
+            .grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+        }
+        @media (max-width: 44rem) {
+            .shell.signed-in { grid-template-columns: minmax(0, 1fr); }
+            .sidebar nav { display: flex; flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body>
+    {% macro wordmark() %}
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"
+             aria-hidden="true" focusable="false">
+            <path d="M12 2.5 20 6v5.5c0 4.6-3.2 8.2-8 10-4.8-1.8-8-5.4-8-10V6l8-3.5Z"/>
+            <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>
+        </svg>
+        <span>RolePilot</span>
+    {% endmacro %}
+    {% macro nav_link(endpoint, label) %}
+        <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endmacro %}
+
+    <div class="shell{% if current_username is not none %} signed-in{% endif %}">
+        {% if current_username is not none %}
+            <aside class="sidebar">
+                <a class="brand" href="{{ url_for('home') }}">{{ wordmark() }}</a>
+
+                <nav aria-label="Main navigation">
+                    {{ nav_link('home', 'Dashboard') }}
+                    {% if show_manage_users_link %}
+                        {{ nav_link('manage_users', 'Manage Users') }}
+                    {% endif %}
+                    {% if show_audit_link %}
+                        {{ nav_link('audit_page', 'Audit Log') }}
+                    {% endif %}
+                </nav>
+
+                <div class="account">
+                    <p>Signed in as user “<strong>{{ current_username }}</strong>”</p>
+                    <form method="post" action="{{ url_for('logout') }}">
+                        <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                        <button class="secondary" type="submit">Sign out</button>
+                    </form>
+                </div>
+            </aside>
+        {% endif %}
+
+        <div class="workspace">
+            <header class="topbar">
+                {% if current_username is not none %}
+                    <h1>{% block heading %}Dashboard{% endblock %}</h1>
+                {% else %}
+                    <h1 class="brand">{{ wordmark() }}</h1>
+                {% endif %}
+                <p>{% block subtitle %}Manage roles. Protect files. Verify activity.{% endblock %}</p>
+            </header>
+            <main>
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+</body>
+</html>
