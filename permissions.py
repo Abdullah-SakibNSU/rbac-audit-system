@@ -1,0 +1,46 @@
+import sqlite3
+from contextlib import closing
+
+from db import DB_PATH
+
+FILE_PERMISSIONS = {"read", "write", "delete"}
+
+
+def has_file_permission(user_id, permission):
+    if user_id is None or permission not in FILE_PERMISSIONS:
+        return False
+
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        grant = db.execute(
+            """
+            SELECT 1
+            FROM users AS u
+            JOIN role_permissions AS rp ON rp.role_name = u.role_name
+            WHERE u.id = ? AND rp.permission = ?
+            """,
+            (user_id, permission),
+        ).fetchone()
+
+    return grant is not None
+
+
+def can_access_resource(user_id, resource_name, permission):
+    if user_id is None or permission not in FILE_PERMISSIONS:
+        return False
+
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        grant = db.execute(
+            """
+            SELECT 1
+            FROM users AS u
+            JOIN role_permissions AS rp ON rp.role_name = u.role_name
+            JOIN resource_acl AS acl
+                ON acl.role_name = u.role_name
+                AND acl.permission = rp.permission
+            JOIN resources AS r ON r.name = acl.resource_name
+            WHERE u.id = ? AND r.name = ? AND rp.permission = ?
+            """,
+            (user_id, resource_name, permission),
+        ).fetchone()
+
+    return grant is not None

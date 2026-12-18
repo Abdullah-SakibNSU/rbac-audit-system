@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manage users — RBAC Project</title>
+</head>
+<body>
+    <h1>Manage users</h1>
+    <p><a href="{{ url_for('home') }}">Back to home</a></p>
+
+    {% for message in get_flashed_messages() %}
+        <p role="status">{{ message }}</p>
+    {% endfor %}
+
+    {% if error %}
+        <p role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if may_create %}
+        <h2>Create a user</h2>
+
+        <form method="post" action="{{ url_for('manage_users') }}">
+            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+
+            <p>
+                <label for="username">Username</label><br>
+                <input id="username" name="username"
+                       pattern="[A-Za-z0-9_]{3,32}"
+                       minlength="3" maxlength="32" required>
+                <br><small>Use 3–32 letters, digits, or underscores.</small>
+            </p>
+
+            <p>
+                <label for="password">Password</label><br>
+                <input id="password" name="password" type="password"
+                       autocomplete="new-password"
+                       minlength="12" maxlength="128" required>
+                <br><small>Use 12–128 characters.</small>
+            </p>
+
+            <p>
+                <label for="role_name">Role</label><br>
+                <select id="role_name" name="role_name" required>
+                    <option value="">Choose a role</option>
+                    {% for role in creatable_roles %}
+                        <option value="{{ role }}">{{ role }}</option>
+                    {% endfor %}
+                </select>
+            </p>
+
+            <button type="submit">Create user</button>
+        </form>
+    {% endif %}
+
+    <h2>Existing users</h2>
+    <table>
+        <thead>
+            <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Username</th>
+                <th scope="col">Role</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user_id, username, role_name in users %}
+                <tr>
+                    <td>{{ user_id }}</td>
+                    <td>{{ username }}</td>
+                    <td>{{ role_name }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="3">No users found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

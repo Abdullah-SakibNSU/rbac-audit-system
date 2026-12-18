@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Audit log — RBAC Project</title>
+</head>
+<body>
+    <h1>Audit log</h1>
+    <p><a href="{{ url_for('home') }}">Back to home</a></p>
+    <p>Verify the hash chain and display the audit history.</p>
+
+    <form method="post" action="{{ url_for('audit_page') }}">
+        <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+        <button type="submit">Verify integrity</button>
+    </form>
+
+    {% if verified is not none %}
+        <h2>{{ "Integrity check passed" if verified else "Integrity check failed" }}</h2>
+        <pre>{{ lines | join('\n') }}</pre>
+    {% endif %}
+</body>
+</html>

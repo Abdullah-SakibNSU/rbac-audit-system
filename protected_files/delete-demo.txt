@@ -1,0 +1,1 @@
+This the demo file for delete function. 

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RBAC Project</title>
+</head>
+<body>
+    <h1>RBAC Project</h1>
+
+    {% if session.get("user_id") is not none %}
+        <p>Signed in as user #{{ session["user_id"] }}.</p>
+
+        <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+            <button type="submit">Sign out</button>
+        </form>
+
+        {% if show_audit_link %}
+            <p><a href="{{ url_for('audit_page') }}">Audit log</a></p>
+        {% endif %}
+
+        {% if show_manage_users_link %}
+            <p><a href="{{ url_for('manage_users') }}">Manage users</a></p>
+        {% endif %}
+
+        <h2>Protected files</h2>
+        <ul>
+            <li>
+                <a href="{{ url_for('read_file', resource_name='handbook.txt') }}">
+                    handbook.txt
+                </a>
+            </li>
+            <li>
+                <a href="{{ url_for('read_file', resource_name='manager-notes.txt') }}">
+                    manager-notes.txt
+                </a>
+            </li>
+        </ul>
+
+        <h2>Edit manager notes</h2>
+        <p>Saving replaces the entire file. Use demo text when testing.</p>
+
+        <form method="post" action="{{ url_for('save_manager_notes') }}">
+            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+            <label for="content">Replacement text for manager-notes.txt</label><br>
+            <textarea id="content" name="content" rows="6" cols="50"
+                      maxlength="{{ max_notes_length }}" required></textarea><br>
+            <button type="submit">Save manager notes</button>
+        </form>
+
+        <h2>Delete demo file</h2>
+        <p>This permanently deletes only delete-demo.txt.</p>
+
+        <form method="post" action="{{ url_for('delete_demo_file') }}">
+            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+            <button type="submit">Delete demo file</button>
+        </form>
+    {% else %}
+        <h2>Sign in</h2>
+
+        {% if error %}
+            <p role="alert">{{ error }}</p>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('login') }}">
+            <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+
+            <p>
+                <label for="username">Username</label><br>
+                <input id="username" name="username" autocomplete="username" required>
+            </p>
+
+            <p>
+                <label for="password">Password</label><br>
+                <input id="password" name="password" type="password"
+                       autocomplete="current-password" required>
+            </p>
+
+            <button type="submit">Sign in</button>
+        </form>
+    {% endif %}
+</body>
+</html>
