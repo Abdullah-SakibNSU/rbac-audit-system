@@ -1,0 +1,46 @@
+{% extends "users.html" %}
+
+{% block title %}Locked Users · RolePilot{% endblock %}
+{% block heading %}Locked Users{% endblock %}
+{% block subtitle %}Review and unlock accounts blocked after failed sign-ins.{% endblock %}
+
+{% block content %}
+  <div class="rp-users">
+    <div class="rp-users-toolbar">
+      <a class="rp-users-link" href="{{ url_for('manage_users') }}">
+        Back to Manage Users
+      </a>
+    </div>
+
+    <section class="rp-users-panel" aria-labelledby="locked-users-title">
+      <div class="rp-users-panel-head">
+        <h2 id="locked-users-title">Locked Users</h2>
+      </div>
+
+      {% if locked_users %}
+        <ul class="rp-users-list">
+          {% for username, role_name in locked_users %}
+            <li class="rp-users-item">
+              <span class="rp-users-name" title="{{ username }}">{{ username }}</span>
+              <span class="rp-users-role rp-users-role--{{ role_name | lower }}">
+                {{ role_name }}
+              </span>
+
+              <form method="post" action="{{ url_for('unlock_user') }}">
+                <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+                <input type="hidden" name="username" value="{{ username }}">
+                <input type="hidden" name="return_to" value="locked_users">
+                <button class="rp-users-submit" type="submit"
+                        aria-label="Unlock {{ username }}">
+                  Unlock
+                </button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="rp-users-empty">No user to unlock.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}
