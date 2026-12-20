@@ -19,7 +19,20 @@ from flask import (
 )
 
 from account_unlock import UnlockResult, unlock_account
-from login_monitoring import authenticate_monitored
+from login_monitoring import LoginDenial, authenticate_with_outcome
+
+
+LOGIN_ERRORS = {
+    LoginDenial.INVALID_CREDENTIALS: ("Invalid username or password.", 401),
+    LoginDenial.ACCOUNT_LOCKED: (
+        "Your account is locked. Contact an administrator to unlock it.",
+        401,
+    ),
+    LoginDenial.THROTTLED: (
+        "Too many sign-in requests. Wait a minute and try again.",
+        429,
+    ),
+}
 
 
 class LoginRateLimiter:
@@ -91,7 +104,7 @@ class LoginWeb:
             abort(403)
 
     def reject_invalid_session(self) -> None:
-        # Keep RolePilot's existing session key; its value is a username.
+        # RolePilot's existing user_id session key stores the username.
         if "user_id" not in session:
             return
 
@@ -115,30 +128,28 @@ class LoginWeb:
 
         # Use the connection address, not a client-supplied forwarding header.
         client = request.remote_addr or "unknown"
-        throttled = self.limiter.is_throttled(client)
-        identity = authenticate_monitored(
+        outcome = authenticate_with_outcome(
             self.db_path,
             request.form.get("username", ""),
             request.form.get("password", ""),
-            throttled=throttled,
+            throttled=self.limiter.is_throttled(client),
         )
 
-        if identity is None:
+        if isinstance(outcome, LoginDenial):
+            message, status_code = LOGIN_ERRORS[outcome]
             return (
                 render_template(
                     "home.html",
-                    error="Too many sign-in requests. Wait a minute and try again."
-                    if throttled
-                    else "Invalid username or password.",
+                    error=message,
                     max_notes_length=self.max_notes_length,
                 ),
-                429 if throttled else 401,
+                status_code,
                 {"Cache-Control": "no-store"},
             )
 
         session.clear()
-        session["user_id"] = identity.username
-        session["session_version"] = identity.session_version
+        session["user_id"] = outcome.username
+        session["session_version"] = outcome.session_version
         session["form_token"] = token_urlsafe(32)
         return redirect(url_for("home"), code=303)
 
@@ -168,4 +179,12 @@ class LoginWeb:
         else:
             flash(f"Unlocked {target}. They can sign in again.")
 
-        return redirect(url_for("manage_users"), code=303)
+            destination = (
+            "locked_users"
+            if request.form.get("return_to") == "locked_users"
+            else "manage_users"
+        )
+        return redirect(url_for(destination), code=303)
+
+
+       

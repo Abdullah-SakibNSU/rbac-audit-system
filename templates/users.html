@@ -2,7 +2,7 @@
 
 {% block title %}Manage Users{% endblock %}
 {% block heading %}Manage Users{% endblock %}
-{% block subtitle %}Create accounts and review user roles.{% endblock %}
+{% block subtitle %}Create accounts and review who has which role.{% endblock %}
 
 
 {% block head %}
@@ -221,8 +221,13 @@
       <p class="rp-users-error" role="alert">{{ error }}</p>
     {% endif %}
 
-    {% if can_open_monitoring or can_open_temporary or may_create %}
-      <div class="rp-users-toolbar">
+    {% if can_open_monitoring or can_open_temporary or may_create or may_unlock %}
+  <div class="rp-users-toolbar">
+    {% if may_unlock %}
+      <a class="rp-users-link" href="{{ url_for('locked_users') }}">Locked Users</a>
+    {% endif %}
+
+
         {% if can_open_monitoring %}
           <a class="rp-users-link" href="{{ login_monitoring_url }}">
             {{ icon("activity", 18) }} Login Monitoring
@@ -298,7 +303,8 @@
           if (!toggle || !panel) { return; }
 
           // Keep the form open after a rejected submission so the error is visible.
-          var startOpen = {{ "true" if error else "false" }};
+          var startOpen = panel.dataset.startOpen === "true";
+
           panel.hidden = !startOpen;
           toggle.setAttribute("aria-expanded", startOpen ? "true" : "false");
 

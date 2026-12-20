@@ -370,7 +370,13 @@ def render_users_page(may_create, *, error=None, status=200):
             """
         ).fetchall()
 
-        may_unlock = can_unlock_account(db, actor, session_version)
+        may_unlock = can_unlock_account(
+        db,
+        signed_in_username(),
+        session.get("session_version"),
+        )
+
+
         may_view_login_monitoring = can_view_login_monitoring(
             db, actor, session_version
         )
@@ -384,11 +390,46 @@ def render_users_page(may_create, *, error=None, status=200):
             may_view_login_monitoring=may_view_login_monitoring,
             creatable_roles=CREATABLE_ROLES,
             error=error,
+
         ),
         status,
     ))
     response.headers["Cache-Control"] = "no-store"
     return response
+
+@app.get("/admin/users/locked")
+def locked_users():
+    actor = signed_in_username()
+    if actor is None:
+        return redirect(url_for("home"), code=303)
+
+    version = session.get("session_version")
+
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        # Check permissions and read the list from the same database snapshot.
+        db.execute("BEGIN")
+
+        if not authorize_resource(db, actor, version, USER_MANAGEMENT, "read"):
+            abort(403)
+        if not can_unlock_account(db, actor, version):
+            abort(403)
+
+        users = db.execute(
+            """
+            SELECT username, role_name
+            FROM users
+            WHERE locked_at IS NOT NULL
+            ORDER BY username
+            """
+        ).fetchall()
+
+    ensure_form_token()
+    response = app.make_response(
+        render_template("locked_users.html", locked_users=users)
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 
 @app.route("/admin/users", methods=["GET", "POST"])
