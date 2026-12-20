@@ -5,6 +5,10 @@ from contextlib import closing
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import NamedTemporaryFile
+from temporary_permissions_web import register_temporary_permissions
+
+
+
 
 from flask import (
     Flask,
@@ -20,10 +24,17 @@ from flask import (
 from werkzeug.exceptions import Forbidden
 from werkzeug.security import generate_password_hash
 
+
 from audit_log import log_delete, log_read, log_write, verify_log
-from auth import authenticate
 from db import DB_PATH
-from permissions import can_access_resource
+from login_web import LoginWeb
+from authorization import (
+    can_access_resource as authorize_resource,
+    can_unlock_account,
+    can_view_login_monitoring,
+)
+from login_monitoring_web import register_login_monitoring
+
 
 
 app = Flask(__name__)
@@ -43,6 +54,35 @@ READABLE_FILES = {
     MANAGER_NOTES: PROTECTED_DIR / MANAGER_NOTES,
 }
 
+login_web = LoginWeb(DB_PATH, max_notes_length=MAX_NOTES_LENGTH)
+login_web.register(app)
+register_login_monitoring(app, DB_PATH)
+
+
+
+def signed_in_username():
+    # LoginWeb clears stale or locked sessions before a route runs.
+    # The existing session key contains a username, not a numeric ID.
+    username = session.get("user_id")
+    if isinstance(username, str) and username:
+        return username
+    return None
+
+def can_access_resource(
+    username, resource_name, permission, *, allow_temporary=False
+):
+    """Check access using the current Flask session version."""
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        return authorize_resource(
+            db,
+            username,
+            session.get("session_version"),
+            resource_name,
+            permission,
+            allow_temporary=allow_temporary,
+        )
+
+
 
 def ensure_form_token():
     if "form_token" not in session:
@@ -50,82 +90,99 @@ def ensure_form_token():
 
 
 def check_form_token():
-    expected = session.get("form_token")
-    if not expected or request.form.get("form_token") != expected:
-        abort(403)
-
-
-def can_manage_users(signed_in_username, permission):
-    if signed_in_username is None:
-        return False
-
-    with closing(sqlite3.connect(DB_PATH)) as db:
-        row = db.execute(
-            "SELECT role_name FROM users WHERE username = ?",
-            (signed_in_username,),
-        ).fetchone()
-
-    # Keep this page Admin-only even if another role gets an ACL grant later.
-    return (
-        row is not None
-        and row[0] == "Admin"
-        and can_access_resource(signed_in_username, USER_MANAGEMENT, permission)
-    )
+    login_web.check_form_token()
 
 
 @app.context_processor
 def rolepilot_navigation():
-    """Supply the signed-in username and sidebar links to the shared layout."""
-    signed_in_username = session.get("username")
+    username = signed_in_username()
     navigation = {
         "current_username": None,
+        "current_role": None,
         "show_audit_link": False,
         "show_manage_users_link": False,
     }
 
-    if signed_in_username is None:
+    if username is None:
         return navigation
 
     with closing(sqlite3.connect(DB_PATH)) as db:
         row = db.execute(
-            "SELECT username FROM users WHERE username = ?",
-            (signed_in_username,),
+            "SELECT username, role_name FROM users WHERE username = ?",
+            (username,),
         ).fetchone()
 
     if row is not None:
-        navigation["current_username"] = row[0]
+        navigation["current_username"], navigation["current_role"] = row
         navigation["show_audit_link"] = can_access_resource(
-            signed_in_username, "audit-log", "read"
+            username, "audit-log", "read"
         )
-        navigation["show_manage_users_link"] = can_manage_users(signed_in_username, "read")
+        navigation["show_manage_users_link"] = can_access_resource(
+            username, USER_MANAGEMENT, "read"
+        )
 
     return navigation
+
 
 
 @app.get("/")
 def home():
     ensure_form_token()
-    return render_template("home.html", max_notes_length=MAX_NOTES_LENGTH)
+    username = signed_in_username()
+
+    may_read_notes = username is not None and can_access_resource(
+        username, MANAGER_NOTES, "read", allow_temporary=True
+    )
+    may_write_notes = username is not None and can_access_resource(
+        username, MANAGER_NOTES, "write", allow_temporary=True
+    )
+    may_delete_demo = username is not None and can_access_resource(
+        username, DELETE_DEMO_FILE, "delete", allow_temporary=True
+    )
+
+
+    demo_file_exists = (
+        username is not None and (PROTECTED_DIR / DELETE_DEMO_FILE).is_file()
+    )
+
+    response = app.make_response(
+        render_template(
+            "home.html",
+            max_notes_length=MAX_NOTES_LENGTH,
+            may_read_notes=may_read_notes,
+            may_write_notes=may_write_notes,
+            may_delete_demo=may_delete_demo,
+            demo_file_exists=demo_file_exists,
+        )
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+    ensure_form_token()
+    username = signed_in_username()
+
+    may_read_notes = username is not None and can_access_resource(
+        username, MANAGER_NOTES, "read", allow_temporary=True
+    )
+    may_write_notes = username is not None and can_access_resource(
+        username, MANAGER_NOTES, "write", allow_temporary=True
+    )
+
+    response = app.make_response(
+        render_template(
+            "home.html",
+            max_notes_length=MAX_NOTES_LENGTH,
+            may_read_notes=may_read_notes,
+            may_write_notes=may_write_notes,
+        )
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.post("/login")
 def login():
-    check_form_token()
-
-    username = request.form.get("username", "").strip()
-    password = request.form.get("password", "")
-    signed_in_username = authenticate(username, password)
-
-    if signed_in_username is None:
-        return render_template(
-            "home.html",
-            error="Invalid username or password.",
-            max_notes_length=MAX_NOTES_LENGTH,
-        ), 401
-
-    session.clear()
-    session["username"] = signed_in_username
-    return redirect(url_for("home"))
+    return login_web.login()
 
 
 @app.post("/logout")
@@ -137,28 +194,30 @@ def logout():
 
 @app.get("/files/<resource_name>")
 def read_file(resource_name):
-    signed_in_username = session.get("username")
+    username = signed_in_username()
 
-    if signed_in_username is None:
+    if username is None:
         log_read(None, resource_name, "denied: not signed in")
         return redirect(url_for("home"))
 
     path = READABLE_FILES.get(resource_name)
     if path is None:
-        log_read(signed_in_username, resource_name, "not found")
+        log_read(username, resource_name, "not found")
         abort(404)
 
-    if not can_access_resource(signed_in_username, resource_name, "read"):
-        log_read(signed_in_username, resource_name, "denied: forbidden")
+    if not can_access_resource(
+        username, resource_name, "read", allow_temporary=True
+    ):
+        log_read(username, resource_name, "denied: forbidden")
         abort(403)
 
     try:
         content = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        log_read(signed_in_username, resource_name, "not found")
+        log_read(username, resource_name, "not found")
         abort(404)
 
-    log_read(signed_in_username, resource_name, "allowed")
+    log_read(username, resource_name, "allowed")
     return Response(
         content,
         mimetype="text/plain",
@@ -168,26 +227,32 @@ def read_file(resource_name):
 
 @app.post("/files/manager-notes.txt/edit")
 def save_manager_notes():
-    signed_in_username = session.get("username")
+    username = signed_in_username()
 
-    if signed_in_username is None:
+    if username is None:
         log_write(None, MANAGER_NOTES, "denied: not signed in")
         return redirect(url_for("home"), code=303)
 
     try:
         check_form_token()
     except Forbidden:
-        log_write(signed_in_username, MANAGER_NOTES, "denied: invalid form token")
+        log_write(username, MANAGER_NOTES, "denied: invalid form token")
         raise
 
-    if not can_access_resource(signed_in_username, MANAGER_NOTES, "write"):
-        log_write(signed_in_username, MANAGER_NOTES, "denied: forbidden")
-        abort(403)
+    if not can_access_resource(
+        username, MANAGER_NOTES, "write", allow_temporary=True
+    ):
+        log_write(username, MANAGER_NOTES, "denied: forbidden")
+        abort(403, description="You do not have active write access to Manager Notes.")
 
-    content = request.form.get("content")
-    if content is None or not content.strip() or len(content) > MAX_NOTES_LENGTH:
-        log_write(signed_in_username, MANAGER_NOTES, "rejected: invalid content")
-        abort(400, description="Enter between 1 and 10,000 characters of notes.")
+    # Normalize browser form line endings before checking the length.
+    content = request.form.get("content", "").replace("\r\n", "\n").replace("\r", "\n")
+    if not content.strip() or len(content) > MAX_NOTES_LENGTH:
+        log_write(username, MANAGER_NOTES, "rejected: invalid content")
+        abort(
+            400,
+            description=f"Enter non-blank notes up to {MAX_NOTES_LENGTH:,} characters.",
+        )
 
     path = READABLE_FILES[MANAGER_NOTES]
     temp_path = None
@@ -195,7 +260,10 @@ def save_manager_notes():
     try:
         # Close the temporary file before replacing the destination on Windows.
         with NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent, delete=False
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            delete=False,
         ) as temp:
             temp_path = Path(temp.name)
             temp.write(content)
@@ -204,7 +272,7 @@ def save_manager_notes():
         temp_path = None
     except OSError:
         app.logger.exception("Could not save manager notes")
-        log_write(signed_in_username, MANAGER_NOTES, "error: save failed")
+        log_write(username, MANAGER_NOTES, "error: save failed")
         abort(500, description="Could not save the notes.")
     finally:
         if temp_path is not None:
@@ -215,52 +283,62 @@ def save_manager_notes():
                     "Could not remove temporary notes file", exc_info=True
                 )
 
-    log_write(signed_in_username, MANAGER_NOTES, "allowed")
-    return redirect(url_for("read_file", resource_name=MANAGER_NOTES), code=303)
+    try:
+        log_write(username, MANAGER_NOTES, "allowed")
+    except sqlite3.Error:
+        app.logger.exception("Manager notes saved, but audit logging failed")
+        flash("Notes saved, but the audit entry could not be recorded.", "manager_notes")
+    else:
+        flash("Manager notes saved.", "manager_notes")
 
+    return redirect(url_for("home"), code=303)
 
 @app.post("/files/delete-demo.txt/delete")
 def delete_demo_file():
-    signed_in_username = session.get("username")
+    username = signed_in_username()
 
-    if signed_in_username is None:
+    if username is None:
         log_delete(None, DELETE_DEMO_FILE, "denied: not signed in")
         return redirect(url_for("home"), code=303)
 
     try:
         check_form_token()
     except Forbidden:
-        log_delete(signed_in_username, DELETE_DEMO_FILE, "denied: invalid form token")
+        log_delete(username, DELETE_DEMO_FILE, "denied: invalid form token")
         raise
 
-    if not can_access_resource(signed_in_username, DELETE_DEMO_FILE, "delete"):
-        log_delete(signed_in_username, DELETE_DEMO_FILE, "denied: forbidden")
+    if not can_access_resource(
+        username, DELETE_DEMO_FILE, "delete", allow_temporary=True
+    ):
+        log_delete(username, DELETE_DEMO_FILE, "denied: forbidden")
         abort(403)
+
+
 
     path = PROTECTED_DIR / DELETE_DEMO_FILE
 
     try:
         path.unlink()
     except FileNotFoundError:
-        log_delete(signed_in_username, DELETE_DEMO_FILE, "not found")
+        log_delete(username, DELETE_DEMO_FILE, "not found")
         abort(404, description="The demo file does not exist.")
     except OSError:
         app.logger.exception("Could not delete the demo file")
-        log_delete(signed_in_username, DELETE_DEMO_FILE, "error: delete failed")
+        log_delete(username, DELETE_DEMO_FILE, "error: delete failed")
         abort(500, description="Could not delete the demo file.")
 
-    log_delete(signed_in_username, DELETE_DEMO_FILE, "allowed")
+    log_delete(username, DELETE_DEMO_FILE, "allowed")
     return redirect(url_for("home"), code=303)
 
 
 @app.route("/admin/audit", methods=["GET", "POST"])
 def audit_page():
-    signed_in_username = session.get("username")
+    username = signed_in_username()
 
-    if signed_in_username is None:
+    if username is None:
         return redirect(url_for("home"), code=303)
 
-    if not can_access_resource(signed_in_username, "audit-log", "read"):
+    if not can_access_resource(username, "audit-log", "read"):
         abort(403)
 
     lines = []
@@ -280,16 +358,30 @@ def audit_page():
 
 
 def render_users_page(may_create, *, error=None, status=200):
+    actor = signed_in_username()
+    session_version = session.get("session_version")
+
     with closing(sqlite3.connect(DB_PATH)) as db:
         users = db.execute(
-            "SELECT username, role_name FROM users ORDER BY username"
+            """
+            SELECT username, role_name, locked_at
+            FROM users
+            ORDER BY username
+            """
         ).fetchall()
+
+        may_unlock = can_unlock_account(db, actor, session_version)
+        may_view_login_monitoring = can_view_login_monitoring(
+            db, actor, session_version
+        )
 
     response = app.make_response((
         render_template(
             "users.html",
             users=users,
             may_create=may_create,
+            may_unlock=may_unlock,
+            may_view_login_monitoring=may_view_login_monitoring,
             creatable_roles=CREATABLE_ROLES,
             error=error,
         ),
@@ -301,7 +393,7 @@ def render_users_page(may_create, *, error=None, status=200):
 
 @app.route("/admin/users", methods=["GET", "POST"])
 def manage_users():
-    actor_username = session.get("username")
+    actor_username = signed_in_username()
     is_submission = request.method == "POST"
     log_attempt = log_write if is_submission else log_read
 
@@ -309,11 +401,11 @@ def manage_users():
         log_attempt(None, USER_MANAGEMENT, "denied: not signed in")
         return redirect(url_for("home"), code=303)
 
-    if not can_manage_users(actor_username, "read"):
+    if not can_access_resource(actor_username, USER_MANAGEMENT, "read"):
         log_attempt(actor_username, USER_MANAGEMENT, "denied: forbidden")
         abort(403)
 
-    may_create = can_manage_users(actor_username, "write")
+    may_create = can_access_resource(actor_username, USER_MANAGEMENT, "write")
 
     if not is_submission:
         ensure_form_token()
@@ -345,7 +437,9 @@ def manage_users():
         error = None
 
     if error:
-        log_write(actor_username, USER_MANAGEMENT, "rejected: invalid account details")
+        log_write(
+            actor_username, USER_MANAGEMENT, "rejected: invalid account details"
+        )
         return render_users_page(may_create, error=error, status=400)
 
     password_hash = generate_password_hash(password)
@@ -365,7 +459,9 @@ def manage_users():
     except sqlite3.Error:
         app.logger.exception("Could not create user")
         try:
-            log_write(actor_username, USER_MANAGEMENT, "error: account creation failed")
+            log_write(
+                actor_username, USER_MANAGEMENT, "error: account creation failed"
+            )
         except sqlite3.Error:
             app.logger.exception("Could not audit the account creation failure")
         abort(500, description="Could not create the account.")
@@ -389,3 +485,10 @@ def manage_users():
         flash(f"Created {username} with role {role_name}.")
 
     return redirect(url_for("manage_users"), code=303)
+register_temporary_permissions(
+    app,
+    DB_PATH,
+    signed_in_username=signed_in_username,
+    ensure_form_token=ensure_form_token,
+    check_form_token=check_form_token,
+)
