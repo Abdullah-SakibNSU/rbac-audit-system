@@ -1,74 +1,340 @@
 {% extends "base.html" %}
+
 {% block title %}Manage Users{% endblock %}
 {% block heading %}Manage Users{% endblock %}
-{% block subtitle %}Manage accounts and their assigned roles.{% endblock %}
+{% block subtitle %}Create accounts and review user roles.{% endblock %}
+
+
+{% block head %}
+  {{ super() }}
+  <style>
+    .rp-users { display: grid; gap: 1.25rem; }
+
+    .rp-users-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .rp-users-link,
+    .rp-users-create-toggle,
+    .rp-users-submit {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 2.6rem;
+      padding: 0.5rem 1rem;
+      border-radius: 0.55rem;
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .rp-users-link {
+      border: 1px solid #cadadf;
+      background: #fff;
+      color: #122540;
+    }
+
+    .rp-users-link:hover { background: #f1f7f8; }
+
+    .rp-users-create-toggle,
+    .rp-users-submit {
+      border: 1px solid transparent;
+      background: #0b655d;
+      color: #fff;
+    }
+
+    .rp-users-create-toggle:hover,
+    .rp-users-submit:hover { background: #084d47; }
+
+    .rp-users-create-toggle { margin-left: auto; }
+
+    .rp-users :is(a, button, input, select):focus-visible {
+      outline: 3px solid #2863ce;
+      outline-offset: 3px;
+    }
+
+    .rp-users-error {
+      margin: 0;
+      padding: 0.7rem 0.85rem;
+      border: 1px solid #f0c6c6;
+      border-radius: 0.55rem;
+      background: #fff3f3;
+      color: #8a2424;
+    }
+
+    .rp-users-panel {
+      padding: clamp(1rem, 3vw, 1.5rem);
+      border: 1px solid #cadadf;
+      border-radius: 1rem;
+      background: #fff;
+      box-shadow: 0 4px 16px rgb(18 37 64 / 6%);
+    }
+
+    .rp-users-panel[hidden] { display: none; }
+
+    .rp-users-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .rp-users-panel h2 {
+      margin: 0;
+      color: #122540;
+      font-size: 1.2rem;
+    }
+
+    .rp-users-panel-head p,
+    .rp-users-count {
+      margin: 0;
+      color: #4c6270;
+      font-size: 0.9rem;
+    }
+
+    /* Create account form */
+    .rp-users-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .rp-users-field { display: grid; gap: 0.35rem; }
+
+    .rp-users-field label { font-size: 0.9rem; font-weight: 650; }
+
+    .rp-users-field input,
+    .rp-users-field select {
+      width: 100%;
+      min-height: 2.7rem;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid #9eb1ba;
+      border-radius: 0.55rem;
+      background: #fff;
+      color: #172b3b;
+      font: inherit;
+    }
+
+    .rp-users-field small { color: #4c6270; font-size: 0.8rem; }
+
+    .rp-users-form-actions { grid-column: 1 / -1; }
+
+    /* Existing users list */
+    .rp-users-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .rp-users-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      padding: 0.8rem 0.9rem;
+      border: 1px solid #dbe6ea;
+      border-radius: 0.75rem;
+      background: #f7fafb;
+    }
+
+    .rp-users-avatar {
+      display: grid;
+      flex: 0 0 2.5rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      place-items: center;
+      border-radius: 50%;
+      background: #122540;
+      color: #fff;
+      font-weight: 750;
+      text-transform: uppercase;
+    }
+
+    .rp-users-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      color: #172b3b;
+      font-weight: 650;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rp-users-role {
+      flex: none;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: #e8eef1;
+      color: #33495a;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .rp-users-role--admin { background: #fde8e8; color: #962b2b; }
+    .rp-users-role--manager { background: #e3edf9; color: #224e8c; }
+    .rp-users-role--employee { background: #e4f4ef; color: #0b655d; }
+
+    .rp-users-empty { margin: 0; color: #4c6270; }
+  </style>
+{% endblock %}
 
 {% block content %}
-    {% for message in get_flashed_messages() %}
-        <p class="notice status" role="status">{{ message }}</p>
-    {% endfor %}
+  {% macro icon(name, size=20) -%}
+    <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" focusable="false">
+      {% if name == "shield" %}
+        <path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z"></path>
+        <path d="m9 12 2 2 4-4"></path>
+      {% elif name == "activity" %}
+        <path d="M3 12h4l3-8 4 16 3-8h4"></path>
+      {% elif name == "clock" %}
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 7v5l3 2"></path>
+      {% elif name == "plus" %}
+        <path d="M12 5v14M5 12h14"></path>
+      {% endif %}
+    </svg>
+  {%- endmacro %}
 
+  {# Update these two paths if your Flask route list uses different URLs. #}
+  {% set login_monitoring_url = request.script_root ~ "/admin/login-monitoring" %}
+  {% set temporary_permissions_url = request.script_root ~ "/admin/temporary-permissions" %}
+
+  {% set can_open_monitoring = show_login_monitoring_link | default(current_role | default("") == "Admin") %}
+  {% set can_open_temporary = show_temporary_permissions_link | default(current_role | default("") == "Admin") %}
+
+  <div class="rp-users">
     {% if error %}
-        <p class="notice error" role="alert">{{ error }}</p>
+      <p class="rp-users-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if can_open_monitoring or can_open_temporary or may_create %}
+      <div class="rp-users-toolbar">
+        {% if can_open_monitoring %}
+          <a class="rp-users-link" href="{{ login_monitoring_url }}">
+            {{ icon("activity", 18) }} Login Monitoring
+          </a>
+        {% endif %}
+
+        {% if can_open_temporary %}
+          <a class="rp-users-link" href="{{ temporary_permissions_url }}">
+            {{ icon("clock", 18) }} Temporary Permissions
+          </a>
+        {% endif %}
+
+        {% if may_create %}
+          <button class="rp-users-create-toggle" type="button"
+                  id="create-account-toggle"
+                  aria-controls="create-account-panel" aria-expanded="true">
+            {{ icon("plus", 18) }} Create account
+          </button>
+        {% endif %}
+      </div>
     {% endif %}
 
     {% if may_create %}
-        <section class="card">
-            <h2>Create a user</h2>
-            <form class="user-form" method="post" action="{{ url_for('manage_users') }}">
-                <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
+      <section class="rp-users-panel" id="create-account-panel"
+               aria-labelledby="create-account-title">
+        <div class="rp-users-panel-head">
+          <h2 id="create-account-title">Create an account</h2>
+          <p>Set up a new user and assign their starting role.</p>
+        </div>
 
-                <div class="field">
-                    <label for="username">Username</label>
-                    <input id="username" name="username" pattern="[A-Za-z0-9_]{3,32}"
-                           minlength="3" maxlength="32" aria-describedby="username-help" required>
-                    <small id="username-help">Use 3–32 letters, digits, or underscores.</small>
-                </div>
+        <form class="rp-users-form" method="post" action="{{ url_for('manage_users') }}">
+          <input type="hidden" name="form_token" value="{{ session.get('form_token', '') }}">
 
-                <div class="field">
-                    <label for="password">Password</label>
-                    <input id="password" name="password" type="password"
-                           autocomplete="new-password" minlength="12" maxlength="128"
-                           aria-describedby="password-help" required>
-                    <small id="password-help">Use 12–128 characters.</small>
-                </div>
+          <div class="rp-users-field">
+            <label for="new-username">Username</label>
+            <input id="new-username" name="username" type="text"
+                   minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}"
+                   autocomplete="off" autocapitalize="none" spellcheck="false"
+                   aria-describedby="new-username-hint" required>
+            <small id="new-username-hint">3–32 letters, digits, or underscores.</small>
+          </div>
 
-                <div class="field">
-                    <label for="role_name">Role</label>
-                    <select id="role_name" name="role_name" required>
-                        <option value="">Choose a role</option>
-                        {% for role in creatable_roles %}
-                            <option value="{{ role }}">{{ role }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+          <div class="rp-users-field">
+            <label for="new-password">Password</label>
+            <input id="new-password" name="password" type="password"
+                   minlength="12" maxlength="128" autocomplete="new-password"
+                   aria-describedby="new-password-hint" required>
+            <small id="new-password-hint">12–128 characters.</small>
+          </div>
 
-                <button type="submit">Create user</button>
-            </form>
-        </section>
+          <div class="rp-users-field">
+            <label for="new-role">Role</label>
+            <select id="new-role" name="role_name" required>
+              <option value="" selected disabled>Choose a role</option>
+              {% for role in creatable_roles %}
+                <option value="{{ role }}">{{ role }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="rp-users-form-actions">
+            <button class="rp-users-submit" type="submit">
+              {{ icon("plus", 18) }} Create account
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <script>
+        (function () {
+          var toggle = document.getElementById("create-account-toggle");
+          var panel = document.getElementById("create-account-panel");
+          if (!toggle || !panel) { return; }
+
+          // Keep the form open after a rejected submission so the error is visible.
+          var startOpen = {{ "true" if error else "false" }};
+          panel.hidden = !startOpen;
+          toggle.setAttribute("aria-expanded", startOpen ? "true" : "false");
+
+          toggle.addEventListener("click", function () {
+            var opening = panel.hidden;
+            panel.hidden = !opening;
+            toggle.setAttribute("aria-expanded", opening ? "true" : "false");
+            if (opening) {
+              document.getElementById("new-username").focus();
+            }
+          });
+        })();
+      </script>
     {% endif %}
 
-    <section class="card">
-        <h2 id="existing-users">Existing users</h2>
-        <div class="table-wrap">
-            <table aria-labelledby="existing-users">
-                <thead>
-                    <tr>
-                        <th scope="col">Username</th>
-                        <th scope="col">Role</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for username, role_name in users %}
-                        <tr>
-                            <td>{{ username }}</td>
-                            <td>{{ role_name }}</td>
-                        </tr>
-                    {% else %}
-                        <tr><td colspan="2">No users found.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <section class="rp-users-panel" aria-labelledby="existing-users-title">
+      <div class="rp-users-panel-head">
+        <h2 id="existing-users-title">Existing users</h2>
+        {% if users %}
+          <p class="rp-users-count">{{ users | length }} {{ "user" if users | length == 1 else "users" }}</p>
+        {% endif %}
+      </div>
+
+      {% if users %}
+        <ul class="rp-users-list">
+          {% for user in users %}
+            <li class="rp-users-item">
+              <span class="rp-users-avatar" aria-hidden="true">{{ user[0][:1] }}</span>
+              <span class="rp-users-name" title="{{ user[0] }}">{{ user[0] }}</span>
+              <span class="rp-users-role rp-users-role--{{ user[1] | lower }}">{{ user[1] }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="rp-users-empty">No users found.</p>
+      {% endif %}
     </section>
+  </div>
 {% endblock %}

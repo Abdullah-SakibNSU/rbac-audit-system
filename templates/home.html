@@ -1,68 +1,583 @@
+
 {% extends "base.html" %}
-{% block title %}{{ "Dashboard" if current_username is not none else "Sign in" }}{% endblock %}
-{% block heading %}Dashboard{% endblock %}
+
+{% block title %}{{ "Dashboard" if current_username else "Sign in" }}{% endblock %}
+
+{% block head %}
+  {{ super() }}
+
+  {% if not current_username %}
+    <style>
+      .rp-home-login {
+        display: grid;
+        min-height: calc(100vh - 2rem);
+        min-height: calc(100dvh - 2rem);
+        place-items: center;
+        padding: clamp(0.25rem, 3vw, 2rem);
+      }
+
+      .rp-home-login > .rp-login {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        width: min(100%, 57rem);
+        margin: 0;
+        overflow: hidden;
+        border: 1px solid #d6e3e8;
+        border-radius: 1.25rem;
+        background: #fff;
+        box-shadow: 0 18px 54px rgb(18 37 64 / 13%);
+      }
+
+      .rp-home-login .rp-login-brand,
+      .rp-home-login .rp-login-card {
+        min-width: 0;
+        padding: clamp(1.5rem, 4vw, 3.25rem);
+      }
+
+      .rp-home-login .rp-login-brand {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: clamp(1.5rem, 5vw, 3.25rem);
+        color: #fff;
+        background:
+          radial-gradient(ellipse at 100% 0%, #1b766c, transparent 65%),
+          linear-gradient(145deg, #122540, #12484a);
+      }
+
+      .rp-home-login .rp-login-brand .rp-brand {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.75rem;
+        margin: 0;
+        color: #fff;
+        font-size: 1.35rem;
+        font-weight: 750;
+        letter-spacing: -0.025em;
+      }
+
+      .rp-home-login .rp-mark {
+        display: grid;
+        flex: 0 0 3rem;
+        width: 3rem;
+        height: 3rem;
+        place-items: center;
+        border: 1px solid rgb(255 255 255 / 32%);
+        border-radius: 0.85rem;
+        background: rgb(255 255 255 / 13%);
+        color: #fff;
+      }
+
+      .rp-home-login .rp-kicker {
+        margin: 0 0 0.6rem;
+        color: #beefe5;
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.13em;
+      }
+
+      .rp-home-login .rp-tagline {
+        max-width: 14ch;
+        margin: 0 0 0.9rem;
+        color: #fff;
+        font-size: clamp(1.7rem, 4vw, 2.85rem);
+        font-weight: 750;
+        letter-spacing: -0.045em;
+        line-height: 1.1;
+      }
+
+      .rp-home-login .rp-login-description {
+        max-width: 32ch;
+        margin: 0;
+        color: #dcefed;
+        line-height: 1.6;
+      }
+
+      .rp-home-login .rp-login-card {
+        align-self: center;
+        background: #fff;
+        color: #172b3b;
+      }
+
+      .rp-home-login .rp-login-card h1 {
+        margin: 0 0 0.4rem;
+        font-size: clamp(1.65rem, 3vw, 2.15rem);
+        letter-spacing: -0.035em;
+        line-height: 1.15;
+      }
+
+      .rp-home-login .rp-login-card > .rp-muted {
+        margin: 0 0 1.4rem;
+        color: #4c6270;
+      }
+
+      .rp-home-login .rp-notice--error {
+        margin: 0 0 1rem;
+        padding: 0.7rem 0.85rem;
+        border: 1px solid #f0c6c6;
+        border-radius: 0.55rem;
+        background: #fff3f3;
+        color: #8a2424;
+        overflow-wrap: anywhere;
+      }
+
+      .rp-home-login .rp-form,
+      .rp-home-login .rp-field {
+        display: grid;
+      }
+
+      .rp-home-login .rp-form {
+        gap: 1rem;
+      }
+
+      .rp-home-login .rp-field {
+        gap: 0.35rem;
+      }
+
+      .rp-home-login .rp-field label {
+        font-size: 0.9rem;
+        font-weight: 650;
+      }
+
+      .rp-home-login .rp-field input {
+        width: 100%;
+        min-height: 2.85rem;
+        padding: 0.65rem 0.75rem;
+        border: 1px solid #9eb1ba;
+        border-radius: 0.55rem;
+        background: #fff;
+        color: #172b3b;
+        font: inherit;
+      }
+
+      .rp-home-login .rp-login-card button[type="submit"] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+        min-height: 2.85rem;
+        margin-top: 0.25rem;
+        padding: 0.65rem 1rem;
+        border: 1px solid transparent;
+        border-radius: 0.55rem;
+        background: #0b655d;
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+      }
+
+      .rp-home-login .rp-login-card button[type="submit"]:hover {
+        background: #084d47;
+      }
+
+      .rp-home-login .rp-login-card :is(input, button):focus-visible {
+        outline: 3px solid #2863ce;
+        outline-offset: 3px;
+      }
+
+      @media (max-width: 680px) {
+        .rp-home-login > .rp-login {
+          grid-template-columns: minmax(0, 1fr);
+          max-width: 30rem;
+        }
+
+        .rp-home-login .rp-login-brand {
+          gap: 1rem;
+        }
+
+        .rp-home-login .rp-tagline {
+          max-width: none;
+        }
+      }
+    </style>
+  {% else %}
+    <style>
+      .rp-dashboard .rp-dashboard-panel {
+        padding: clamp(0.85rem, 3vw, 1.5rem);
+        border: 1px solid var(--rp-border, #cadadf);
+        border-radius: 1rem;
+        background: var(--rp-surface, #fff);
+        box-shadow: 0 4px 16px rgb(18 37 64 / 6%);
+      }
+
+      .rp-dashboard .rp-dashboard-panel h2 {
+        margin: 0 0 1rem;
+        color: var(--rp-navy, #122540);
+        font-size: 1.25rem;
+      }
+
+      .rp-dashboard .rp-dashboard-files {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        align-items: start;
+        gap: 0.85rem;
+      }
+
+      .rp-dashboard .rp-dashboard-file {
+        min-width: 0;
+        padding: 0.85rem;
+        border: 1px solid var(--rp-border, #cadadf);
+        border-radius: 0.75rem;
+        background: #f7fafb;
+      }
+
+      .rp-dashboard .rp-dashboard-file-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        min-width: 0;
+        border-radius: 0.4rem;
+        color: var(--rp-text, #172b3b);
+        text-decoration: none;
+      }
+
+      .rp-dashboard a.rp-dashboard-file-main:hover strong {
+        color: var(--rp-accent, #0b655d);
+        text-decoration: underline;
+      }
+
+      .rp-dashboard .rp-dashboard-file-icon {
+        display: grid;
+        flex: 0 0 2.5rem;
+        width: 2.5rem;
+        height: 2.5rem;
+        place-items: center;
+        border-radius: 0.6rem;
+        background: #e3edf9;
+        color: #224e8c;
+      }
+
+      .rp-dashboard .rp-dashboard-file-icon svg {
+        display: block;
+        width: 1.3rem;
+        height: 1.3rem;
+      }
+
+      .rp-dashboard .rp-dashboard-file-copy {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .rp-dashboard .rp-dashboard-file-copy strong,
+      .rp-dashboard .rp-dashboard-file-copy small {
+        display: block;
+      }
+
+      .rp-dashboard .rp-dashboard-file-copy small {
+        margin-top: 0.15rem;
+        color: var(--rp-muted, #4c6270);
+      }
+
+      .rp-dashboard .rp-dashboard-delete-form {
+        margin-top: 0.75rem;
+      }
+
+      /* Separate Edit Manager Notes button */
+      .rp-dashboard .rp-dashboard-edit-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        width: 100%;
+        min-height: 2.5rem;
+        margin-top: 0.75rem;
+        padding: 0.45rem 0.7rem;
+        border: 1px solid #9abcb7;
+        border-radius: 0.5rem;
+        background: #fff;
+        color: var(--rp-accent, #0b655d);
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .rp-dashboard .rp-dashboard-edit-toggle:hover,
+      .rp-dashboard .rp-dashboard-edit-toggle[aria-expanded="true"] {
+        background: #eaf5f2;
+      }
+
+      .rp-dashboard .rp-dashboard-edit-toggle svg {
+        flex: none;
+        transition: transform 0.15s ease;
+      }
+
+      .rp-dashboard .rp-dashboard-edit-toggle[aria-expanded="true"] svg {
+        transform: rotate(180deg);
+      }
+
+      .rp-dashboard .rp-dashboard-edit-toggle:focus-visible {
+        outline: 3px solid #2863ce;
+        outline-offset: 3px;
+      }
+
+      .rp-dashboard .rp-dashboard-editor-body {
+        display: grid;
+        gap: 0.65rem;
+        margin-top: 0.75rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--rp-border, #cadadf);
+      }
+
+      .rp-dashboard .rp-dashboard-editor-body[hidden] {
+        display: none;
+      }
+
+      .rp-dashboard .rp-dashboard-editor-body p {
+        margin: 0;
+        color: var(--rp-muted, #4c6270);
+        font-size: 0.875rem;
+      }
+
+      .rp-dashboard .rp-dashboard-editor-body label {
+        font-size: 0.9rem;
+        font-weight: 650;
+      }
+
+      .rp-dashboard .rp-dashboard-editor-body textarea {
+        width: 100%;
+        min-height: 9rem;
+        padding: 0.65rem;
+        resize: vertical;
+      }
+
+      .rp-dashboard .rp-dashboard-delete-button {
+        border-color: #eac4c4;
+        background: #fff;
+        color: #962b2b;
+      }
+
+      .rp-dashboard .rp-dashboard-delete-button:hover {
+        background: #fff0f0;
+      }
+
+      .rp-dashboard .rp-dashboard-notice {
+        margin: 0 0 1rem;
+        padding: 0.65rem 0.85rem;
+        border: 1px solid var(--rp-border, #cadadf);
+        border-radius: 0.5rem;
+        background: #e4f4ef;
+      }
+    </style>
+  {% endif %}
+{% endblock %}
 
 {% block content %}
-    {% if error %}
-        <p class="notice error" role="alert">{{ error }}</p>
-    {% endif %}
+  {% macro icon(name, size=20) -%}
+    <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" focusable="false">
+      {% if name == "shield" %}
+        <path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z"></path>
+        <path d="m9 12 2 2 4-4"></path>
+      {% endif %}
+    </svg>
+  {%- endmacro %}
 
-    {% if current_username is not none %}
-        <div class="grid">
-            <div class="stack">
-                <section class="card">
-                    <h2>Protected files</h2>
-                    <p class="muted">Access is checked when you open a file.</p>
-                    <ul>
-                        <li><a href="{{ url_for('read_file', resource_name='handbook.txt') }}">handbook.txt</a></li>
-                        <li><a href="{{ url_for('read_file', resource_name='manager-notes.txt') }}">manager-notes.txt</a></li>
-                    </ul>
-                </section>
+  {% macro dashboard_file_icon() -%}
+    <span class="rp-dashboard-file-icon" aria-hidden="true">
+      <svg width="21" height="21" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round"
+           focusable="false">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+        <path d="M14 2v6h6M8 13h8m-8 4h8"></path>
+      </svg>
+    </span>
+  {%- endmacro %}
 
-                <section class="card">
-                    <h2>Edit manager notes</h2>
-                    <p class="muted" id="notes-hint">Saving replaces the entire file. Use demo text when testing.</p>
-                    <form method="post" action="{{ url_for('save_manager_notes') }}">
-                        <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-                        <div class="field">
-                            <label for="content">Replacement text for manager-notes.txt</label>
-                            <textarea id="content" name="content" rows="6"
-                                      aria-describedby="notes-hint"
-                                      maxlength="{{ max_notes_length }}" required></textarea>
-                        </div>
-                        <button type="submit">Save manager notes</button>
-                    </form>
-                </section>
-            </div>
+  {% if not current_username %}
+    <div class="rp-login-shell rp-home-login">
+      <div class="rp-login">
+        <section class="rp-login-brand" aria-label="About RolePilot">
+         <div class="brand">
+  {{ wordmark() }}
+</div>
 
-            <div class="stack">
-                <section class="card">
-                    <h2>Delete demo file</h2>
-                    <p class="muted">This permanently deletes only <code>delete-demo.txt</code>.</p>
-                    <form method="post" action="{{ url_for('delete_demo_file') }}">
-                        <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-                        <button class="danger" type="submit">Delete demo file</button>
-                    </form>
-                </section>
-            </div>
-        </div>
-    {% else %}
-        <section class="card sign-in">
-            <h2>Sign in</h2>
-            <p class="muted">Use your project account to access the dashboard.</p>
-            <form method="post" action="{{ url_for('login') }}">
-                <input type="hidden" name="form_token" value="{{ session['form_token'] }}">
-                <div class="field">
-                    <label for="username">Username</label>
-                    <input id="username" name="username" autocomplete="username" required>
-                </div>
-                <div class="field">
-                    <label for="password">Password</label>
-                    <input id="password" name="password" type="password"
-                           autocomplete="current-password" required>
-                </div>
-                <button type="submit">Sign in</button>
-            </form>
+
+          <div>
+            <p class="rp-kicker">ROLE-BASED ACCESS PORTAL</p>
+            <p class="rp-tagline">The right access for the right role.</p>
+            <p class="rp-login-description">
+              Sign in to open the documents and tools available to your account.
+            </p>
+          </div>
         </section>
-    {% endif %}
+
+        <section class="rp-login-card" aria-labelledby="signin-title">
+          <h1 id="signin-title">Sign in</h1>
+          <p class="rp-muted">Enter your RolePilot credentials to continue.</p>
+
+          {% if error %}
+            <div class="rp-notice rp-notice--error" role="alert">{{ error }}</div>
+          {% endif %}
+
+          <form class="rp-form" method="post" action="{{ url_for('login') }}">
+            <input type="hidden" name="form_token" value="{{ session.get('form_token', '') }}">
+
+            <div class="rp-field">
+              <label for="signin-username">Username</label>
+              <input id="signin-username" name="username" type="text"
+                     autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            </div>
+
+            <div class="rp-field">
+              <label for="signin-password">Password</label>
+              <input id="signin-password" name="password" type="password"
+                     autocomplete="current-password" required>
+            </div>
+
+            <button class="rp-button rp-button--primary" type="submit">
+              Sign in
+              <svg width="17" height="17" viewBox="0 0 24 24"
+                   fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round"
+                   aria-hidden="true" focusable="false">
+                <path d="M5 12h14m-6-6 6 6-6 6"></path>
+              </svg>
+            </button>
+          </form>
+        </section>
+      </div>
+    </div>
+  {% else %}
+    <div class="rp-dashboard">
+      {% for message in get_flashed_messages(category_filter=["manager_notes"]) %}
+        <div class="rp-dashboard-notice" role="status">{{ message }}</div>
+      {% endfor %}
+
+      <section class="rp-dashboard-panel" aria-labelledby="files-heading">
+        <h2 id="files-heading">Files</h2>
+
+        <div class="rp-dashboard-files">
+          <article class="rp-dashboard-file" aria-labelledby="handbook-title">
+            <a class="rp-dashboard-file-main"
+               href="{{ url_for('read_file', resource_name='handbook.txt') }}">
+              {{ dashboard_file_icon() }}
+              <span class="rp-dashboard-file-copy">
+                <strong id="handbook-title">Employee Handbook</strong>
+                <small>Open document</small>
+              </span>
+            </a>
+          </article>
+
+          {% if may_read_notes or may_write_notes %}
+            <article class="rp-dashboard-file" aria-labelledby="manager-notes-title">
+              {% if may_read_notes %}
+                <a class="rp-dashboard-file-main"
+                   href="{{ url_for('read_file', resource_name='manager-notes.txt') }}">
+                  {{ dashboard_file_icon() }}
+                  <span class="rp-dashboard-file-copy">
+                    <strong id="manager-notes-title">Manager Notes</strong>
+                    <small>Open document</small>
+                  </span>
+                </a>
+              {% else %}
+                <div class="rp-dashboard-file-main">
+                  {{ dashboard_file_icon() }}
+                  <span class="rp-dashboard-file-copy">
+                    <strong id="manager-notes-title">Manager Notes</strong>
+                    <small>Write access only</small>
+                  </span>
+                </div>
+              {% endif %}
+
+              {% if may_write_notes %}
+                <button class="rp-dashboard-edit-toggle" type="button"
+                        id="notes-edit-toggle"
+                        aria-controls="notes-editor" aria-expanded="true">
+                  Edit Manager Notes
+                  <svg width="16" height="16" viewBox="0 0 24 24"
+                       fill="none" stroke="currentColor" stroke-width="2"
+                       stroke-linecap="round" stroke-linejoin="round"
+                       aria-hidden="true" focusable="false">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+
+                <form class="rp-dashboard-editor-body" id="notes-editor"
+                      method="post" action="{{ url_for('save_manager_notes') }}">
+                  <input type="hidden" name="form_token"
+                         value="{{ session.get('form_token', '') }}">
+
+                  <p id="notes-help">
+                    Saving replaces the existing notes.
+                    {% if not may_read_notes %}
+                      Your write access does not include permission to view the current notes.
+                    {% endif %}
+                  </p>
+
+                  <label for="manager-notes">Notes content</label>
+                  {% if may_read_notes %}
+                    {% set editor_content = manager_notes_content | default(notes_content | default("", true), true) %}
+                  {% endif %}
+                  <textarea id="manager-notes" name="content" rows="8"
+                            maxlength="{{ max_notes_length | default(10000) }}"
+                            aria-describedby="notes-help"
+                            required>{% if may_read_notes and editor_content %}{{ "\n" }}{{ editor_content }}{% endif %}</textarea>
+
+                  <div>
+                    <button type="submit">Save notes</button>
+                  </div>
+                </form>
+
+                <script>
+                  (function () {
+                    var toggle = document.getElementById("notes-edit-toggle");
+                    var editor = document.getElementById("notes-editor");
+                    if (!toggle || !editor) { return; }
+
+                    // Start closed; the button opens and closes the writing area.
+                    editor.hidden = true;
+                    toggle.setAttribute("aria-expanded", "false");
+
+                    toggle.addEventListener("click", function () {
+                      var opening = editor.hidden;
+                      editor.hidden = !opening;
+                      toggle.setAttribute("aria-expanded", opening ? "true" : "false");
+                      if (opening) {
+                        document.getElementById("manager-notes").focus();
+                      }
+                    });
+                  })();
+                </script>
+              {% endif %}
+            </article>
+          {% endif %}
+
+          <article class="rp-dashboard-file" aria-labelledby="demo-file-title">
+            <div class="rp-dashboard-file-main">
+              {{ dashboard_file_icon() }}
+              <span class="rp-dashboard-file-copy">
+                <strong id="demo-file-title">Delete Demo File</strong>
+
+                {% if not demo_file_exists %}
+                  <small>File is not present</small>
+                {% elif may_delete_demo %}
+                  <small>delete-demo.txt</small>
+                {% else %}
+                  <small>Delete permission required</small>
+                {% endif %}
+              </span>
+            </div>
+
+            {% if demo_file_exists and may_delete_demo %}
+              <form class="rp-dashboard-delete-form"
+                    method="post" action="{{ url_for('delete_demo_file') }}">
+                <input type="hidden" name="form_token"
+                       value="{{ session.get('form_token', '') }}">
+
+                <button class="rp-dashboard-delete-button" type="submit">
+                  Delete demo file
+                </button>
+              </form>
+            {% endif %}
+          </article>
+        </div>
+      </section>
+    </div>
+  {% endif %}
 {% endblock %}

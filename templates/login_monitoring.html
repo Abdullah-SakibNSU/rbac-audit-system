@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Login Monitoring{% endblock %}
+{% block heading %}Login Monitoring{% endblock %}
+{% block subtitle %}Review sign-in attempts and current account locks.{% endblock %}
+
+{% block head %}
+{{ super() }}
+<style>
+  .rp-monitor { display: grid; gap: 1.25rem; }
+
+  .rp-monitor-panel {
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid #cadadf;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 4px 16px rgb(18 37 64 / 6%);
+  }
+
+  .rp-monitor-panel h2 { margin: 0 0 0.3rem; color: #122540; font-size: 1.2rem; }
+  .rp-monitor-panel > p { margin: 0 0 1rem; color: #4c6270; font-size: 0.9rem; }
+
+  /* Filter attempts */
+  .rp-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.85rem 1rem;
+  }
+
+  .rp-filter-field { display: grid; flex: 1 1 15rem; gap: 0.35rem; }
+  .rp-filter-field label { font-size: 0.9rem; font-weight: 650; }
+
+  .rp-filter-field input {
+    width: 100%;
+    min-height: 2.6rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #9eb1ba;
+    border-radius: 0.55rem;
+    background: #fff;
+    color: #172b3b;
+    font: inherit;
+  }
+
+  .rp-filter-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.6rem;
+    padding: 0 0.85rem;
+    border: 1px solid #cadadf;
+    border-radius: 0.55rem;
+    background: #f7fafb;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .rp-filter-check input { width: 1rem; height: 1rem; accent-color: #0b655d; }
+
+  .rp-filter-actions { display: flex; gap: 0.5rem; }
+
+  .rp-filter-apply,
+  .rp-filter-clear {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.6rem;
+    padding: 0.5rem 1.1rem;
+    border-radius: 0.55rem;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .rp-filter-apply { border: 1px solid transparent; background: #0b655d; color: #fff; }
+  .rp-filter-apply:hover { background: #084d47; }
+  .rp-filter-clear { border: 1px solid #cadadf; background: #fff; color: #122540; }
+  .rp-filter-clear:hover { background: #f1f7f8; }
+
+  .rp-filter-active { margin: 0.85rem 0 0; color: #4c6270; font-size: 0.85rem; }
+
+  .rp-monitor :is(a, button, input):focus-visible {
+    outline: 3px solid #2863ce;
+    outline-offset: 3px;
+  }
+
+  /* Table and paging (basic layout only) */
+  .rp-monitor-table-wrap { overflow-x: auto; }
+  .rp-monitor table { width: 100%; border-collapse: collapse; }
+  .rp-monitor th,
+  .rp-monitor td { padding: 0.6rem 0.75rem; border-bottom: 1px solid #dbe6ea; text-align: left; }
+  .rp-monitor-paging { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rp-monitor">
+  <section class="rp-monitor-panel" aria-labelledby="filter-title">
+    <h2 id="filter-title">Filter attempts</h2>
+    <p>Search by exact username or show only attempts for currently locked accounts.</p>
+
+    <form class="rp-filter-form" method="get" action="{{ url_for('login_monitoring_page') }}" role="search">
+      <div class="rp-filter-field">
+        <label for="filter-username">Username</label>
+        <input id="filter-username" name="username" type="search"
+               value="{{ username or '' }}" placeholder="Exact username"
+               autocomplete="off" autocapitalize="none" spellcheck="false">
+      </div>
+
+      <label class="rp-filter-check" for="filter-locked">
+        <input id="filter-locked" name="locked" type="checkbox" value="1"
+               {% if locked_only %}checked{% endif %}>
+        Locked accounts only
+      </label>
+      <label for="login-outcome">Attempt result</label>
+<select id="login-outcome" name="outcome">
+    <option value="all"{% if outcome == 'all' %} selected{% endif %}>All attempts</option>
+    <option value="successful"{% if outcome == 'successful' %} selected{% endif %}>Successful</option>
+    <option value="unsuccessful"{% if outcome == 'unsuccessful' %} selected{% endif %}>Unsuccessful</option>
+</select>
+
+
+      <div class="rp-filter-actions">
+        <button class="rp-filter-apply" type="submit">Apply filters</button>
+        {% if username or locked_only %}
+          <a class="rp-filter-clear" href="{{ url_for('login_monitoring_page') }}">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if username or locked_only %}
+      <p class="rp-filter-active" role="status">
+        Showing
+        {% if username %}attempts for <strong>{{ username }}</strong>{% else %}all attempts{% endif %}
+        {% if locked_only %} on currently locked accounts{% endif %}.
+      </p>
+    {% endif %}
+  </section>
+
+  <section class="rp-monitor-panel" aria-labelledby="attempts-title">
+    <h2 id="attempts-title">Sign-in attempts</h2>
+    <p>Newest recorded attempts first. Account status reflects the current lock state.</p>
+
+    <div class="rp-monitor-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Attempted username</th>
+            <th scope="col">Timestamp (UTC)</th>
+            <th scope="col">Attempt result</th>
+            <th scope="col">Current account status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for attempt in attempts %}
+            <tr>
+              <td>{{ attempt.username or "(blank)" }}</td>
+              <td>{{ attempt.timestamp }}</td>
+              <td>{{ attempt.result }}</td>
+              <td>{{ attempt.account_status }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="4">No attempts match these filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rp-monitor-paging">
+      {% if before is not none %}
+        <a href="{{ url_for('login_monitoring_page', username=username,
+                            locked='1' if locked_only else '0') }}">Back to newest attempts</a>
+      {% endif %}
+
+      {% if next_before is not none %}
+        <a href="{{ url_for('login_monitoring_page', username=username,
+                            locked='1' if locked_only else '0',
+                            before=next_before) }}">Older attempts</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <p><a href="{{ url_for('manage_users') }}">Back to Manage Users</a></p>
+</div>
+{% endblock %}

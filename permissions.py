@@ -44,7 +44,10 @@ def can_access_resource(username, resource_name, permission):
                 AND acl.permission = rp.permission
             JOIN resources AS r ON r.name = acl.resource_name
             WHERE u.username = ? AND r.name = ? AND rp.permission = ?
+            AND (r.name <> 'user-management' OR u.role_name = 'Admin')
+
             """,
+            
             (username, resource_name, permission),
         ).fetchone()
 
